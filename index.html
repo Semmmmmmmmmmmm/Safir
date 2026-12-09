@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Safir</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<meta name="theme-color" content="#07102B">
+<link href="https://fonts.googleapis.com/css2?family=Italiana&family=Manrope:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#07102B;--bg2:#0F1F52;--ink:#F3EEDF;--soft:#9FA9C9;--gold:#D8BC7A}
+*{box-sizing:border-box;margin:0}
+html,body{height:100%}
+body{background:radial-gradient(120% 80% at 50% 0%,var(--bg2),var(--bg));color:var(--ink);font:15px/1.5 Manrope,sans-serif;user-select:none;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+.app{height:100%;max-width:440px;margin:0 auto;display:flex;flex-direction:column;align-items:center;padding:16px 22px}
+.top{width:100%;display:flex;justify-content:space-between;align-items:center}
+.brand{font-family:Italiana,serif;font-size:26px;color:var(--gold)}
+.add{border:1px solid var(--gold);color:var(--gold);padding:6px 14px;border-radius:30px}
+.disc{margin:20px 0;width:min(58vw,240px);aspect-ratio:1;border-radius:50%;position:relative;flex:none;background:repeating-radial-gradient(circle,#0a0f22 0 2px,#161d3a 2px 4px);box-shadow:0 0 0 1px var(--gold),0 30px 60px #0008;animation:spin 6s linear infinite paused}
+.disc.on{animation-play-state:running}
+.disc::before{content:"S";position:absolute;inset:32%;border-radius:50%;background:var(--gold);display:grid;place-items:center;font-family:Italiana,serif;color:#07102B;font-size:28px}
+@keyframes spin{to{rotate:360deg}}
+h1{font-family:Italiana,serif;font-weight:400;font-size:28px;text-align:center;line-height:1.15;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bar{width:100%;height:4px;background:#ffffff22;border-radius:3px;margin-top:14px}
+.bar i{display:block;height:100%;width:0;background:var(--gold)}
+.time{width:100%;display:flex;justify-content:space-between;color:var(--soft);font-size:12px;margin:6px 0 10px}
+.ctrl{display:flex;align-items:center;gap:34px;margin-bottom:14px}
+.ctrl svg{width:28px;height:28px;fill:currentColor}
+.play{width:72px;height:72px;border-radius:50%;border:1px solid var(--gold);color:var(--gold);display:grid;place-items:center}
+.list{width:100%;flex:1;overflow:auto}
+.list button{display:block;width:100%;text-align:left;padding:10px 4px;border-bottom:1px solid #ffffff14;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.list button.cur{color:var(--gold)}
+.empty{color:var(--soft);text-align:center;padding:20px}
+.ripple{position:fixed;border:1px solid var(--gold);border-radius:50%;pointer-events:none;width:20px;height:20px;margin:-10px 0 0 -10px;animation:rip .8s ease-out forwards}
+@keyframes rip{to{transform:scale(9);opacity:0}}
+.press{animation:press .25s}@keyframes press{50%{transform:scale(.9)}}
+</style>
+</head>
+<body>
+<div class="app">
+<div class="top"><span class="brand">Safir</span><label class="add">+ Tambah musik<input id="f" type="file" accept="audio/*" multiple hidden></label></div>
+<div class="disc" id="disc"></div>
+<h1 id="title">Belum ada lagu</h1>
+<div class="bar"><i id="prog"></i></div>
+<div class="time"><span id="cur">0:00</span><span id="dur">0:00</span></div>
+<div class="ctrl">
+<button id="prev" aria-label="Sebelumnya"><svg viewBox="0 0 24 24"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
+<button class="play" id="play" aria-label="Putar"><svg viewBox="0 0 24 24" width="30" height="30" fill="currentColor" id="ic"><path d="M8 5v14l11-7z"/></svg></button>
+<button id="next" aria-label="Berikutnya"><svg viewBox="0 0 24 24"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+</div>
+<div class="list" id="list"></div>
+</div>
+<script>
+const $=i=>document.getElementById(i),fmt=s=>(s/60|0)+":"+String(s%60|0).padStart(2,"0"),au=new Audio();
+let songs=[],i=0,db;
+const open=indexedDB.open("safir",1);
+open.onupgradeneeded=()=>open.result.createObjectStore("s",{keyPath:"name"});
+open.onsuccess=()=>{db=open.result;db.transaction("s").objectStore("s").getAll().onsuccess=e=>{songs=e.target.result;list()}};
+function list(){$("list").innerHTML=songs.length?songs.map((s,k)=>`<button data-k="${k}" class="${k==i?"cur":""}">${s.name}</button>`).join(""):`<p class="empty">Ketuk "Tambah musik" lalu pilih semua lagumu. Lagu akan tersimpan di aplikasi.</p>`}
+function load(k){if(!songs.length)return;i=(k+songs.length)%songs.length;if(au.src)URL.revokeObjectURL(au.src);au.src=URL.createObjectURL(songs[i].file);$("title").textContent=songs[i].name;list();au.play();
+if("mediaSession"in navigator){navigator.mediaSession.metadata=new MediaMetadata({title:songs[i].name,artist:"Safir"});navigator.mediaSession.setActionHandler("nexttrack",()=>load(i+1));navigator.mediaSession.setActionHandler("previoustrack",()=>load(i-1))}}
+$("f").onchange=e=>{const t=db.transaction("s","readwrite"),st=t.objectStore("s");[...e.target.files].forEach(f=>st.put({name:f.name.replace(/\.[^.]+$/,""),file:f}));
+t.oncomplete=()=>st.getAll?db.transaction("s").objectStore("s").getAll().onsuccess=r=>{songs=r.target.result;list();if(!au.src)load(0)}:0};
+$("play").onclick=()=>{if(!au.src)return load(0);au.paused?au.play():au.pause()};
+$("next").onclick=()=>load(i+1);$("prev").onclick=()=>load(i-1);$("disc").onclick=()=>$("play").click();
+au.onended=()=>load(i+1);
+au.onplay=au.onpause=()=>{const p=!au.paused;$("disc").classList.toggle("on",p);$("ic").innerHTML=p?'<path d="M7 5h4v14H7zM13 5h4v14h-4z"/>':'<path d="M8 5v14l11-7z"/>'};
+au.ontimeupdate=()=>{$("cur").textContent=fmt(au.currentTime);$("dur").textContent=fmt(au.duration||0);$("prog").style.width=(au.duration?au.currentTime/au.duration*100:0)+"%"};
+document.addEventListener("pointerdown",e=>{const r=document.createElement("span");r.className="ripple";r.style.left=e.clientX+"px";r.style.top=e.clientY+"px";document.body.appendChild(r);setTimeout(()=>r.remove(),800);
+const b=e.target.closest("button,.disc");if(b){b.classList.remove("press");void b.offsetWidth;b.classList.add("press")}
+const k=e.target.closest("[data-k]");if(k)load(+k.dataset.k)});
+if("serviceWorker"in navigator)navigator.serviceWorker.register("sw.js");
+</script>
+</body>
+</html>
